@@ -1,4 +1,4 @@
-export const SITE_URL = 'https://fandarealestate.co.ke'
+export const SITE_URL = 'https://faithrealty.co.ke'
 export const SITE_NAME = 'F&A Real Estate'
 export const SITE_TAGLINE = 'Your Property Partner'
 export const SITE_DESCRIPTION =
@@ -12,7 +12,7 @@ export const SOCIAL = {
 export const BUSINESS = {
   name: SITE_NAME,
   phone: '+254764675431',
-  email: 'info@faithhomes.co.ke',
+  email: 'sales@faithrealty.co.ke',
   whatsapp: '254764675431',
   addressLocality: 'Nairobi',
   addressCountry: 'KE',

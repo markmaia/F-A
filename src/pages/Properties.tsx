@@ -12,8 +12,8 @@ export default function Properties() {
     const fetchProperties = async () => {
       const { data, error } = await supabase
         .from('properties')
-        .select('*')
-        .eq('status', 'Active')
+        .select('*, property_images(*)')
+        .eq('status', 'Available')
         .limit(3)
 
       if (error) {
@@ -51,17 +51,19 @@ export default function Properties() {
         ) : (
           <div className="grid md:grid-cols-3 gap-8">
             {featuredProperties.map((p) => (
+              // REMOVED the <Link> wrapper because the card handles its own routing now
               <PropertyCard3D 
                 key={p.id} 
                 property={{
                   title: p.title,
                   loc: p.location,
                   price: p.price,
-                  img: (p.property_images?.find((i:any)=>i.is_cover)?.image_url) || (p.property_images?.[0]?.image_url) || 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800',
-                  beds: 3,
-                  baths: 2,
-                  size: 'N/A',
-                  tag: p.status
+                  img: (p.property_images?.find((i:any)=>i.is_cover)?.url) || (p.property_images?.[0]?.url) || 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800',
+                  beds: p.bedrooms || 3,
+                  baths: p.bathrooms || 2,
+                  size: p.size ? `${p.size} m²` : 'N/A',
+                  tag: p.status,
+                  slug: p.slug // <--- Make sure to pass the slug!
                 }} 
               />
             ))}

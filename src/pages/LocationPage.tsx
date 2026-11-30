@@ -17,7 +17,7 @@ export default function LocationPage() {
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('properties').select('*, property_images(*)')
-        .eq('status', 'Active').ilike('location', `%${pretty}%`).limit(12)
+        .eq('status', 'Available').ilike('location', `%${pretty}%`).limit(12)
       setListings(data ?? [])
       setReady(true)
     })()
@@ -48,7 +48,7 @@ export default function LocationPage() {
         <div className="grid md:grid-cols-3 gap-8 mt-12">
           {listings.map(p => <PropertyCard3D key={p.id} property={{
             title: p.title, loc: p.location, price: p.price,
-            img: p.property_images?.find((i: any) => i.is_cover)?.image_url ?? p.property_images?.[0]?.image_url,
+            img: p.property_images?.find((i: any) => i.is_cover)?.image_url ?? p.property_images?.[0]?.image_url ?? 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800',
             beds: p.bedrooms ?? 0, baths: p.bathrooms ?? 0, size: p.size ?? '—', tag: p.status,
           }} />)}
         </div>

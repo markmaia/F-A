@@ -80,7 +80,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-[#C6A15B] font-bold mb-1">Email</p>
-                  <a href="mailto:info@faithhomes.co.ke" className="text-[#142D4E] font-semibold hover:text-[#C6A15B] transition-colors">info@faithhomes.co.ke</a>
+                  <a href="mailto:sales@faithrealty.co.ke" className="text-[#142D4E] font-semibold hover:text-[#C6A15B] transition-colors">sales@faithrealty.co.ke</a>
                 </div>
               </div>
 

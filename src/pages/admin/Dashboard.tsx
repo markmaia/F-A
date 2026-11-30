@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 
 // --- TYPES ---
-type PropertyImage = { id?: string, image_url: string, is_cover: boolean }
+// CHANGED: image_url -> url to match your database
+type PropertyImage = { id?: string, url: string, is_cover: boolean }
 type Property = { 
   id: string, title: string, slug: string, county: string, location: string, 
   description: string, amenities: string, type: string, listing_type: string,
@@ -28,6 +29,7 @@ export default function AdminDashboard() {
   
   // Modals
   const [isPropModalOpen, setIsPropModalOpen] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [isBlogModalOpen, setIsBlogModalOpen] = useState(false)
 
   // Form States
@@ -55,7 +57,6 @@ export default function AdminDashboard() {
 
   const fetchData = async () => {
     setLoading(true)
-    // Fetch properties WITH their images using the relationship
     const { data: propData } = await supabase.from('properties').select('*, property_images(*)').order('created_at', { ascending: false })
     if (propData) setProperties(propData)
 
@@ -87,14 +88,16 @@ export default function AdminDashboard() {
       const fileName = `${Math.random()}.${fileExt}`
 
       const { error } = await supabase.storage.from('property-images').upload(fileName, file)
-      if (!error) {
+      if (error) {
+        console.error('Upload error:', error)
+        alert('Upload failed: ' + error.message)
+      } else {
         const { data } = supabase.storage.from('property-images').getPublicUrl(fileName)
-        // Make the first image uploaded the cover by default
-        newUploads.push({ image_url: data.publicUrl, is_cover: uploadedImages.length === 0 && i === 0 })
+        newUploads.push({ url: data.publicUrl, is_cover: i === 0 && newUploads.length === 0 })
       }
     }
     
-    setUploadedImages([...uploadedImages, ...newUploads])
+    setUploadedImages(prev => [...prev, ...newUploads])
     setUploading(false)
   }
 
@@ -105,50 +108,72 @@ export default function AdminDashboard() {
 
   const removeImage = (index: number) => {
     const updated = uploadedImages.filter((_, i) => i !== index)
-    // If we removed the cover, make the first remaining image the cover
     if (uploadedImages[index].is_cover && updated.length > 0) {
       updated[0].is_cover = true
     }
     setUploadedImages(updated)
   }
 
+  const openEditModal = (prop: Property) => {
+    setEditingId(prop.id)
+    setNewProperty({ 
+      title: prop.title, slug: prop.slug, county: prop.county, location: prop.location, 
+      type: prop.type, description: prop.description, amenities: prop.amenities, 
+      listing_type: prop.listing_type, price: prop.price, viewing_fee: prop.viewing_fee, 
+      status: prop.status, bedrooms: prop.bedrooms, bathrooms: prop.bathrooms, 
+      size: prop.size, is_featured: prop.is_featured 
+    })
+    // CHANGED: Load existing images into the state so you can edit them
+    setUploadedImages(prop.property_images || [])
+    setIsPropModalOpen(true)
+  }
+
   const handleAddProperty = async (e: React.FormEvent) => {
     e.preventDefault()
     if (uploadedImages.length === 0) return alert("Please upload at least one image.")
 
-    // 1. Insert property
-    const { data: propData, error: propError } = await supabase
-      .from('properties')
-      .insert([{ 
+    const payload = { 
         ...newProperty, 
-        price: newProperty.price.toString(), // Ensure string format
+        price: newProperty.price.toString(),
         size: Number(newProperty.size),
         bedrooms: Number(newProperty.bedrooms),
         bathrooms: Number(newProperty.bathrooms),
         viewing_fee: Number(newProperty.viewing_fee)
-      }])
-      .select()
-      .single()
+    }
 
-    if (propError) return alert(propError.message)
+    let propId = editingId
+    if (editingId) {
+      const { error } = await supabase.from('properties').update(payload).eq('id', editingId)
+      if (error) return alert(error.message)
+    } else {
+      const { data: propData, error: propError } = await supabase
+        .from('properties')
+        .insert([payload])
+        .select()
+        .single()
+      if (propError) return alert(propError.message)
+      propId = propData.id
+    }
 
-    // 2. Insert images linked to property
+    // CHANGED: Delete old images and re-insert so you can update the cover on edit
+    if (editingId) {
+      await supabase.from('property_images').delete().eq('property_id', propId)
+    }
+
     const imagesToInsert = uploadedImages.map(img => ({
-      property_id: propData.id,
-      image_url: img.image_url,
+      property_id: propId,
+      url: img.url, // CHANGED: uses 'url' instead of 'image_url'
       is_cover: img.is_cover
     }))
-
     const { error: imgError } = await supabase.from('property_images').insert(imagesToInsert)
+    if (imgError) alert("Property saved, but images failed: " + imgError.message)
 
-    if (imgError) {
-      alert("Property created, but images failed: " + imgError.message)
-    } else {
-      setIsPropModalOpen(false)
-      setNewProperty({ title: '', slug: '', county: '', location: '', type: 'Villa', description: '', amenities: '', listing_type: 'For Sale', price: '', viewing_fee: 0, status: 'Available', bedrooms: 0, bathrooms: 0, size: 0, is_featured: false })
-      setUploadedImages([])
-      fetchData()
-    }
+    setIsPropModalOpen(false)
+    setEditingId(null)
+    setNewProperty({ title: '', slug: '', county: '', location: '', type: 'Villa', description: '', amenities: '', listing_type: 'For Sale', price: '', viewing_fee: 0, status: 'Available', bedrooms: 0, bathrooms: 0, size: 0, is_featured: false })
+    setUploadedImages([])
+    fetchData()
+    return
   }
 
   // --- BLOG LOGIC ---
@@ -183,11 +208,11 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-[#F7F5F0] flex flex-col md:flex-row font-sans relative">
       
-      {/* ADD PROPERTY MODAL */}
+      {/* ADD/EDIT PROPERTY MODAL */}
       {isPropModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl p-8 max-w-2xl w-full shadow-2xl my-10">
-            <h2 className="font-serif text-2xl text-[#142D4E] mb-6">Add New Property</h2>
+            <h2 className="font-serif text-2xl text-[#142D4E] mb-6">{editingId ? 'Edit Property' : 'Add New Property'}</h2>
             <form onSubmit={handleAddProperty} className="space-y-5">
               
               <div className="grid grid-cols-2 gap-4">
@@ -197,7 +222,7 @@ export default function AdminDashboard() {
                     value={newProperty.title} 
                     onChange={e => {
                       const title = e.target.value
-                      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+                      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') + '-' + Date.now()
                       setNewProperty({...newProperty, title, slug})
                     }} 
                   />
@@ -247,7 +272,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-3 gap-3 mt-4">
                   {uploadedImages.map((img, index) => (
                     <div key={index} className={`relative rounded-lg overflow-hidden border-2 ${img.is_cover ? 'border-[#C6A15B]' : 'border-transparent'}`}>
-                      <img src={img.image_url} className="w-full h-24 object-cover" alt="" />
+                      <img src={img.url} className="w-full h-24 object-cover" alt="" />
                       <button 
                         type="button"
                         onClick={() => setCoverImage(index)}
@@ -350,7 +375,12 @@ export default function AdminDashboard() {
           </div>
           
           {tab === 'properties' && (
-            <button onClick={() => setIsPropModalOpen(true)} className="bg-[#142D4E] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#C6A15B] transition-colors">
+            <button onClick={() => {
+              setEditingId(null)
+              setNewProperty({ title: '', slug: '', county: '', location: '', type: 'Villa', description: '', amenities: '', listing_type: 'For Sale', price: '', viewing_fee: 0, status: 'Available', bedrooms: 0, bathrooms: 0, size: 0, is_featured: false })
+              setUploadedImages([])
+              setIsPropModalOpen(true)
+            }} className="bg-[#142D4E] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-[#C6A15B] transition-colors">
               + Add Property
             </button>
           )}
@@ -395,7 +425,7 @@ export default function AdminDashboard() {
                   </thead>
                   <tbody className="divide-y divide-[#142D4E]/5">
                     {properties.map((prop) => {
-                      const cover = prop.property_images?.find(img => img.is_cover)?.image_url || prop.property_images?.[0]?.image_url || ''
+                      const cover = prop.property_images?.find(img => img.is_cover)?.url || prop.property_images?.[0]?.url || undefined
                       return (
                         <tr key={prop.id}>
                           <td className="px-6 py-4 flex items-center gap-3">
@@ -407,6 +437,8 @@ export default function AdminDashboard() {
                             <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase ${prop.status === 'Available' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{prop.status}</span>
                           </td>
                           <td className="px-6 py-4">
+                            {/* CHANGED: using openEditModal */}
+                            <button onClick={() => openEditModal(prop)} className="text-blue-600 hover:underline text-sm mr-2">Edit</button>
                             <button onClick={() => handleDelete('properties', prop.id)} className="text-red-500 hover:underline text-sm">Delete</button>
                           </td>
                         </tr>

@@ -60,7 +60,7 @@ export default function SEO({
           logo: SITE_LOGO,
           description: SITE_DESCRIPTION,
           telephone: '+254764675431',
-          email: 'info@faithhomes.co.ke',
+          email: 'sales@faithrealty.co.ke',
           address: { '@type': 'PostalAddress', addressLocality: 'Nairobi', addressCountry: 'KE' },
           sameAs: [SOCIAL.facebook, SOCIAL.instagram, SOCIAL.tiktok],
           areaServed: ['Nairobi', 'Kiambu', 'Mombasa', 'Diani', 'Malindi', 'Nakuru'],

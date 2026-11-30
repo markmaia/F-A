@@ -2,13 +2,14 @@ import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useInView, animate } from 'framer-motion'
 import MainLayout from '../layouts/MainLayout'
-import { Helmet } from 'react-helmet-async'
+import SEO from '../components/SEO'
 import cp5 from '../assets/cp5.jpeg'
 import { supabase } from '../lib/supabase'
 import faithImg from '../assets/faith.jpeg'
 import Button3D from '../components/Button3D'
 import Hero from '../components/Hero'
 import DiasporaGlobe from '../components/DiasporaGlobe'
+import PropertyCard3D from '../components/PropertyCard3D'
 
 // --- DATA ---
 
@@ -54,10 +55,33 @@ export default function Home() {
   const newsletterRef = useRef<HTMLFormElement>(null)
   const [active, setActive] = useState(0)
   const a = locs[active]
+  
+  const [featuredProperties, setFeaturedProperties] = useState<any[]>([])
+  const [loadingFeatured, setLoadingFeatured] = useState(true)
+
+  // Fetch featured properties
+  useEffect(() => {
+    const fetchFeatured = async () => {
+      const { data } = await supabase
+        .from('properties')
+        .select('*, property_images(*)')
+        .eq('status', 'Available')
+        .eq('is_featured', true)
+        .limit(3)
+      
+      if (data) setFeaturedProperties(data)
+      setLoadingFeatured(false)
+    }
+    fetchFeatured()
+  }, [])
 
   return (
     <MainLayout>
-      <Helmet><title>F&A Real Estate Kenya | Properties for Sale, Rent & Investment</title><meta name='description' content='Discover properties for sale and rent in Kenya with F&A Real Estate. Find homes, land and investment opportunities with trusted real estate guidance.' /></Helmet>
+      <SEO 
+        title="F&A Real Estate Kenya | Properties for Sale, Rent & Investment" 
+        description="Discover properties for sale and rent in Kenya with F&A Real Estate. Find homes, land and investment opportunities with trusted real estate guidance." 
+        path="/" 
+      />
       <Hero />
 
       {/* 1. TRUST BAR */}
@@ -72,7 +96,7 @@ export default function Home() {
       </div>
 
       {/* SEARCH SECTION */}
-      <section className="relative z-20 max-w-5xl mx-auto px-6 -mt-8 mb-24">
+      <section className="relative z-20 max-w-5xl mx-auto px-6 -mt-8 mb-12">
         <motion.div 
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8, duration: 0.6 }}
           className="bg-[#F7F5F0] rounded-2xl shadow-2xl p-4 md:p-6 border border-[#C6A15B]/20 flex flex-col md:flex-row gap-4 items-end"
@@ -99,6 +123,40 @@ export default function Home() {
           </div>
         </motion.div>
       </section>
+
+      {/* FEATURED PROPERTIES */}
+      {!loadingFeatured && featuredProperties.length > 0 && (
+        <section className="max-w-7xl mx-auto px-6 py-16 border-b border-[#142D4E]/5">
+          <div className="flex flex-col md:flex-row md:items-end justify-between mb-10">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#C6A15B] font-bold block mb-2">Premium Selection</span>
+              <h2 className="font-serif text-4xl text-[#142D4E]">Featured Properties.</h2>
+            </div>
+            <Link to="/properties" className="text-[#C6A15B] border-b border-[#C6A15B] pb-1 text-sm font-semibold hover:text-[#142D4E] hover:border-[#142D4E] transition-colors mt-4 md:mt-0">
+              View All Properties
+            </Link>
+          </div>
+          
+          <div className="grid md:grid-cols-3 gap-8">
+            {featuredProperties.map((p) => (
+              <PropertyCard3D 
+                key={p.id} 
+                property={{
+                  title: p.title,
+                  loc: p.location,
+                  price: p.price,
+                  img: (p.property_images?.find((i:any)=>i.is_cover)?.url) || (p.property_images?.[0]?.url) || 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800',
+                  beds: p.bedrooms || 3,
+                  baths: p.bathrooms || 2,
+                  size: p.size ? `${p.size} m²` : 'N/A',
+                  tag: p.status,
+                  slug: p.slug
+                }} 
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 2. ANIMATED STATS COUNTERS */}
       <section className="max-w-7xl mx-auto px-6 py-16 border-b border-[#142D4E]/5">

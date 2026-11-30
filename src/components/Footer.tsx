@@ -26,7 +26,7 @@ export default function Footer() {
         </div>
         <div>
           <h4 className="text-gold mb-3 text-sm uppercase tracking-widest">Contact</h4>
-          <p className="text-sm text-ivory/70">info@farealestate.co.ke</p>
+          <p className="text-sm text-ivory/70">sales@faithrealty.co.ke</p>
           <p className="text-sm text-ivory/70">+254 764 675431</p>
           <p className="text-sm text-ivory/70">Nairobi, Kenya</p>
         </div>
